@@ -1,29 +1,35 @@
-"""The Daily Solana Research Formula.
+"""The Daily Solana Research Formula — entry picker.
 
-A practical AI workflow formula, at most 600 characters, for daily Solana research and alerting. The program weighs candidates the way the brief does: ordered buildable steps first, then named sources and tools, then the daily loop, then alert thresholds and dedupe, then failure handling.
+Goal: a practical AI workflow formula (<=600 chars incl. newline)
+for daily Solana research and alerting. Scored on ordered buildable
+steps, named sources/tools (Pyth, Jupiter, Helius, LunarCrush,
+GitHub), the daily loop, alert thresholds with dedupe/cooldown,
+and failure handling (retry, data-gap alert, stale-data guard).
 """
 
 import os
 
 LIMIT = 600
 
-CANDIDATES = ['Every day, check Solana prices and news, analyze sentiment with AI, and send alerts when something important happens.', 'Run a morning scan of DEX volume, funding rates and whale wallets, summarize with an LLM, and post a digest with the top three movers and why they moved.', '00:05 UTC daily: pull SOL price/volume (Pyth, Jupiter), on-chain flows (Helius: transfers >$250k, new pools), sentiment (LunarCrush X/Telegram), dev activity (GitHub). A small LLM scores signals 0-3 each and writes the 3-line why; alert only when 2+ independent signals agree (e.g. +3%/1h AND whale inflow). Route score>=5 to Telegram instantly, else daily digest; dedupe by signal hash, 6h cooldown. Weekends: same thresholds, digest only unless score>=7. On API failure retry x3 with backoff, then send a data-gap alert; never act on data older than 15 min.']
+CANDIDATES = [
+    "Every day, check Solana prices and news, analyze sentiment with AI, and send alerts when something important happens.",
+    "Run a morning scan of DEX volume, funding rates and whale wallets, summarize with an LLM, and post a digest with the top three movers and why they moved.",
+    "00:05 UTC daily: pull SOL price/volume (Pyth, Jupiter), on-chain flows (Helius: transfers >$250k, new pools), sentiment (LunarCrush X/Telegram), dev activity (GitHub). A small LLM scores signals 0-3 each and writes the 3-line why; alert only when 2+ independent signals agree (e.g. +3%/1h AND whale inflow). Route score>=5 to Telegram instantly, else daily digest; dedupe by signal hash, 6h cooldown. Weekends: same thresholds, digest only unless score>=7. On API failure retry x3 with backoff, then send a data-gap alert; never act on data older than 15 min.",
+]
 
-# Concrete details the brief rewards, not moods.
-SPECIFIC = ['pyth', 'jupiter', 'helius', 'lunarcrush', 'github', '00:05', '$250k']
-# Signals the line really closes the loop / lands the twist.
-TRUE = ['score', 'dedupe', 'cooldown', 'retry', 'data-gap', '15 min', 'llm', 'weekends']
-# Generic filler the brief punishes.
-BAD = ['something important', 'check solana prices']
+SPECIFIC = ["pyth", "jupiter", "helius", "lunarcrush", "github", "00:05", "$250k"]
+TRUE = ["score", "dedupe", "cooldown", "retry", "data-gap", "15 min", "llm", "weekends"]
+BAD = ["something important", "check solana prices"]
 
 
 def score(text):
+    # Buildable steps + named sources + thresholds beat a vague scan.
     low = text.lower()
     points = 0
     points += 4 * sum(w in low for w in SPECIFIC)
     points += 4 * sum(w in low for w in TRUE)
     points -= 12 * sum(w in low for w in BAD)
-    if len(text) > LIMIT:
+    if len(text) + 1 > LIMIT:  # +1 for the trailing newline in entry.txt
         points -= 1000
     points -= abs(len(text) - 480) // 25
     return points
